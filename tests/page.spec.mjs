@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises'
 import {extname} from 'node:path'
 
 const PAGE = 'https://moamen-ui.github.io/taareeb-search/'
-const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml'}
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2'}
 const technologies = JSON.parse(await readFile(new URL('../site/technologies.json', import.meta.url)))
 const site = (name, ar, aliases, more) => ({repo: name.toLowerCase() + '-ar', name, ar, aliases, url: `https://moamen-ui.github.io/${name.toLowerCase()}-ar/`, source: name.toLowerCase() + '.dev', date: '2026-12-24', ...more})
 const SITES = [
@@ -41,8 +41,8 @@ const test = base.extend({
 const box = page => page.getByRole('searchbox', {name: 'اسم التقنية'})
 const mic = page => page.locator('#mic')
 const out = page => page.locator('#out')
-const wantButton = page => page.getByRole('button', {name: 'أنا محتاجها'})
-const NOT_FOUND = 'مش موجودة عندنا لسه'
+const wantButton = page => page.getByRole('button', {name: 'أحتاج إليها'})
+const NOT_FOUND = 'غير متوفرة لدينا بعد'
 async function finish(page, text) {
   await box(page).fill(text)
   await box(page).press('Enter')
@@ -73,14 +73,14 @@ const voice = (page, options) => page.addInitScript(({heard, error, available, s
 }, options)
 async function speak(page) {
   await mic(page).click()
-  await page.getByRole('button', {name: 'ابدأ الكلام'}).click()
+  await page.getByRole('button', {name: 'ابدأ التحدث'}).click()
 }
 
 test('1: only the name, the box, the microphone and one line', async ({page, net}) => {
   await page.goto(PAGE)
   await expect(page.getByRole('heading', {name: 'تعريب'})).toBeVisible()
   await expect(box(page)).toBeFocused()
-  await expect(page.locator('body')).toHaveText(/^\s*تعريب\s*(الصفحة محتاجة JavaScript)?\s*ترجمات غير رسمية · بنسجّل كلمة البحث، مش مين بحث\s*$/)
+  await expect(page.locator('body')).toHaveText(/^\s*تعريب\s*(تحتاج هذه الصفحة إلى JavaScript)?\s*ترجمات غير رسمية · نسجّل كلمة البحث، ولا نسجّل من بحث عنها\s*$/)
   await expect(page.locator('button:visible, a:visible, img:visible')).toHaveCount(1)
   await quiet(page)
   expect(net.events).toEqual([])
@@ -90,7 +90,7 @@ test('2: every spelling finds its site, with the version date', async ({page, ne
   await page.goto(PAGE)
   for (const text of ['انجيولار', 'أنجولار', 'angular', 'ANGULAR']) {
     await finish(page, text)
-    await expect(out(page).getByRole('link')).toHaveText(['Angular بالعربي'])
+    await expect(out(page).getByRole('link')).toHaveText(['Angular بالعربية'])
     await expect(out(page).getByRole('link')).toHaveAttribute('href', 'https://moamen-ui.github.io/angular-ar/')
     await expect(out(page)).toContainText('حسب نسخة 24 ديسمبر 2026 من angular.dev')
   }
@@ -113,7 +113,7 @@ test('2: the real list', async ({page, net}) => {
 test('3: a shared beginning lists all of them, one event', async ({page, net}) => {
   await page.goto(PAGE)
   await finish(page, 'ng')
-  await expect(out(page).getByRole('link')).toHaveText(['Angular بالعربي', 'NgRx بالعربي'])
+  await expect(out(page).getByRole('link')).toHaveText(['Angular بالعربية', 'NgRx بالعربية'])
   await expect.poll(() => net.events).toEqual(['found: ng'])
 })
 
@@ -121,7 +121,7 @@ test('4: typing shows matches, never "not found", and sends nothing', async ({pa
   await page.goto(PAGE)
   await box(page).pressSequentially('ان')
   await expect(page.locator('#suggest a')).toHaveText([/Angular/, /NgRx/])
-  await expect(page.getByRole('status')).toHaveText('نتايج مطابقة: 2')
+  await expect(page.getByRole('status')).toHaveText('النتائج المطابقة: 2')
   await box(page).pressSequentially('ززز')
   await expect(page.locator('#suggest li')).toHaveText(['ابحث عن «انززز»'])
   await expect(page.locator('body')).not.toContainText(NOT_FOUND)
@@ -176,17 +176,17 @@ test('9: the note comes first, and listening only after a yes', async ({page, ne
   await voice(page, {heard: ['انجيولار']})
   await page.goto(PAGE)
   await mic(page).click()
-  await expect(out(page)).toContainText('متصفحك ممكن يبعته')
+  await expect(out(page)).toContainText('قد يرسله متصفحك')
   expect(await page.evaluate(() => window.started)).toBe(0)
-  await page.getByRole('button', {name: 'هكتب أحسن'}).click()
+  await page.getByRole('button', {name: 'أفضّل الكتابة'}).click()
   await expect(box(page)).toBeFocused()
   expect(await page.evaluate(() => window.started)).toBe(0)
   await speak(page)
   await expect(box(page)).toHaveValue('انجيولار')
-  await expect(out(page).getByRole('link')).toHaveText(['Angular بالعربي'])
+  await expect(out(page).getByRole('link')).toHaveText(['Angular بالعربية'])
   await expect.poll(() => net.events).toEqual(['found: Angular'])
   await mic(page).click() // the second time there is no note
-  await expect(out(page)).toContainText('سامعك')
+  await expect(out(page)).toContainText('نستمع إليك')
 })
 
 test('10: voice prefers an alternative that is found; not found is silent until Enter', async ({page, net}) => {
@@ -205,10 +205,10 @@ test('10: voice prefers an alternative that is found; not found is silent until 
 })
 
 for (const [name, options, text] of [
-  ['refused', {error: 'not-allowed'}, 'المايك مقفول'],
-  ['nothing heard', {error: 'no-speech'}, 'ما سمعناش حاجة'],
-  ['an end without a word', {silentEnd: true}, 'ما سمعناش حاجة'],
-  ['language not supported', {error: 'language-not-supported'}, 'مش متاح في المتصفح'],
+  ['refused', {error: 'not-allowed'}, 'لا يمكن استخدام الميكروفون'],
+  ['nothing heard', {error: 'no-speech'}, 'لم نسمع شيئًا'],
+  ['an end without a word', {silentEnd: true}, 'لم نسمع شيئًا'],
+  ['language not supported', {error: 'language-not-supported'}, 'غير متاح في هذا المتصفح'],
 ]) test(`11: ${name}, and typing still works`, async ({page, net}) => {
   await voice(page, options)
   await page.goto(PAGE)
@@ -216,7 +216,7 @@ for (const [name, options, text] of [
   await expect(out(page)).toContainText(text)
   await expect(mic(page)).toHaveAttribute('aria-pressed', 'false')
   await finish(page, 'react')
-  await expect(out(page).getByRole('link')).toHaveText(['React بالعربي'])
+  await expect(out(page).getByRole('link')).toHaveText(['React بالعربية'])
   await expect.poll(() => net.events).toEqual(['found: React'])
 })
 
@@ -224,7 +224,7 @@ test('11: no voice in this browser', async ({page, net}) => {
   await voice(page, {none: true})
   await page.goto(PAGE)
   await mic(page).click()
-  await expect(out(page)).toContainText('مش متاح في المتصفح')
+  await expect(out(page)).toContainText('غير متاح في هذا المتصفح')
 })
 
 test('pressing the microphone again, or typing, stops listening', async ({page, net}) => {
@@ -249,11 +249,11 @@ for (const [local, works] of [['downloadable', false], ['unavailable', false], [
     await page.goto(PAGE)
     await mic(page).click()
     if (works) {
-      await page.getByRole('button', {name: 'ابدأ الكلام'}).click()
+      await page.getByRole('button', {name: 'ابدأ التحدث'}).click()
       await expect(box(page)).toHaveValue('react')
       expect(await page.evaluate(() => window.rec.processLocally)).toBe(true)
     } else {
-      await expect(out(page)).toContainText('مش متاح في المتصفح')
+      await expect(out(page)).toContainText('غير متاح في هذا المتصفح')
       expect(await page.evaluate(() => window.started)).toBe(0)
     }
     expect(await page.evaluate(() => window.installed)).toBeUndefined()
@@ -263,14 +263,14 @@ test('13: the list does not load, then it does', async ({page, net}) => {
   net.down = true
   await page.goto(PAGE)
   await finish(page, 'رياكت')
-  await expect(out(page)).toContainText('قائمة التقنيات ما اتحمّلتش')
+  await expect(out(page)).toContainText('تعذّر تحميل قائمة التقنيات')
   await expect(box(page)).toHaveValue('رياكت')
   await expect(page.locator('body')).not.toContainText(NOT_FOUND)
   await quiet(page)
   expect(net.events).toEqual([])
   net.down = false
-  await page.getByRole('button', {name: 'جرّب تاني'}).click()
-  await expect(out(page).getByRole('link')).toHaveText(['React بالعربي'])
+  await page.getByRole('button', {name: 'حاول مرة أخرى'}).click()
+  await expect(out(page).getByRole('link')).toHaveText(['React بالعربية'])
   await expect.poll(() => net.events).toEqual(['found: React'])
 })
 
@@ -314,6 +314,7 @@ for (const scheme of ['light', 'dark']) test(`18, 19: nothing overflows and the 
     for (const [name, open] of Object.entries(STATES)) {
       await page.goto(PAGE)
       await open(page)
+      await page.evaluate(() => document.fonts.ready)
       if (name !== 'empty') await expect(page.locator('#out > *, #suggest:visible').first()).toBeVisible()
       const bad = await page.evaluate(measure)
       expect(bad, `${name} at ${width}`).toEqual([])
@@ -362,6 +363,12 @@ test('18: .net, C++ and the result line are drawn in the right order', async ({p
   await expect(box(page)).toHaveCSS('direction', 'rtl')
   const [name, line] = await Promise.all([page.locator('#out a bdi').boundingBox(), page.locator('#out a').boundingBox()])
   expect(name.x + name.width).toBeCloseTo(line.x + line.width, 0) // the name is first from the right
+})
+
+test('the font of the page is really loaded', async ({page, net}) => {
+  await page.goto(PAGE)
+  await expect.poll(() => page.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.weight).sort().join())).toMatch(/^400,(500,)?700$/)
+  await expect(box(page)).toHaveCSS('font-family', /^"?Thmanyah Sans/)
 })
 
 test('19: keyboard only', async ({page, net, browserName}) => {

@@ -1,5 +1,8 @@
-/* The font is set only here: change this one line to change it everywhere. */
-:root{--font:system-ui,"Segoe UI",Tahoma,sans-serif;color-scheme:light;--bg:#fbfcfc;--field:#fff;--text:#14211f;--muted:#5a6966;--line:#c6d0ce;--hover:#eaf1ef;--accent:#0d6456;--on-accent:#fff;--shadow:0 6px 24px rgba(20,33,31,.08)}
+@font-face{font-family:"Thmanyah Sans";font-weight:400;font-display:swap;src:url(fonts/thmanyahsans-Regular.woff2) format("woff2")}
+@font-face{font-family:"Thmanyah Sans";font-weight:500;font-display:swap;src:url(fonts/thmanyahsans-Medium.woff2) format("woff2")}
+@font-face{font-family:"Thmanyah Sans";font-weight:700;font-display:swap;src:url(fonts/thmanyahsans-Bold.woff2) format("woff2")}
+/* The font of the whole page is this one variable. */
+:root{--font:"Thmanyah Sans",system-ui,"Segoe UI",Tahoma,sans-serif;color-scheme:light;--bg:#fbfcfc;--field:#fff;--text:#14211f;--muted:#5a6966;--line:#c6d0ce;--hover:#eaf1ef;--accent:#0d6456;--on-accent:#fff;--shadow:0 6px 24px rgba(20,33,31,.08)}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101716;--field:#182220;--text:#e7efed;--muted:#9baba7;--line:#3b4a47;--hover:#22302d;--accent:#6fcdb9;--on-accent:#0b1d19;--shadow:0 6px 24px rgba(0,0,0,.4)}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -31,7 +34,7 @@ small,.meta{color:var(--muted);font-size:15px}
 .name{color:var(--accent);font-size:23px;font-weight:700;text-underline-offset:6px;text-decoration-thickness:1px}
 .meta{display:block}
 .lead{font-size:20px;font-weight:700;overflow-wrap:anywhere}
-.act{min-height:46px;padding:6px 24px;border:1px solid var(--accent);border-radius:23px;background:var(--accent);color:var(--on-accent);font-weight:700}
+.act{min-height:46px;padding:6px 24px;border:1px solid var(--accent);border-radius:23px;background:var(--accent);color:var(--on-accent);font-weight:500}
 .act.quiet{background:none;color:var(--accent)}
 .acts{display:flex;gap:10px;flex-wrap:wrap}
 footer{padding:16px;text-align:center;color:var(--muted);font-size:13px}

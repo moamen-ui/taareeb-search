@@ -76,7 +76,7 @@ function typing() {
   const text = q.value.trim()
   if (!text) { status.textContent = ''; return closeSuggest() }
   const matches = startingWith(text, sites)
-  status.textContent = matches.length ? 'نتايج مطابقة: ' + matches.length : ''
+  status.textContent = matches.length ? 'النتائج المطابقة: ' + matches.length : ''
   suggest.replaceChildren(
     ...matches.map(site => el('li', {}, el('a', {href: site.url, onclick: () => count('found', site.name), onauxclick: e => { if (e.button === 1) count('found', site.name) }}, el('b', {}, bdi(site.name)), el('small', {}, site.ar)))),
     el('li', {}, el('button', {type: 'button', onclick: () => finish(q.value)}, el('span', {}, 'ابحث عن «', bdi(text), '»'))))
@@ -91,7 +91,7 @@ async function finish(text, {voice = false, alternatives} = {}) {
   cancelVoice()
   text = text.trim()
   if (!alternatives && !text) { status.textContent = ''; return show() }
-  if (!loaded) show(el('p', {}, 'لحظة، القائمة بتتحمّل…'))
+  if (!loaded) show(el('p', {}, 'يجري تحميل القائمة…'))
   const ok = await ready()
   if (id !== job) return
   if (alternatives) {
@@ -107,13 +107,13 @@ async function finish(text, {voice = false, alternatives} = {}) {
     return show(el('ul', {}, ...result.found.map(foundItem)))
   }
   if (!voice) count('missing', result.record)
-  const want = btn('أنا محتاجها', () => {
+  const want = btn('أحتاج إليها', () => {
     count('want', result.record)
-    const thanks = el('p', {tabIndex: -1}, 'شكرًا، ده بيساعدنا نختار اللي جاي.')
+    const thanks = el('p', {tabIndex: -1}, 'شكرًا لك، يساعدنا طلبك في اختيار ما نترجمه لاحقًا.')
     want.replaceWith(thanks)
     thanks.focus()
   })
-  show(lead('«', bdi(text), '» مش موجودة عندنا لسه'), want)
+  show(lead('«', bdi(text), '» غير متوفرة لدينا بعد'), want)
   if (voice) q.focus()
 }
 
@@ -121,11 +121,11 @@ function foundItem(site) {
   const meta = ['حسب نسخة ' + arabicDate(site.date)]
   if (site.source) meta.push(' من ', bdi(site.source))
   return el('li', {},
-    el('a', {href: site.url, className: 'name'}, bdi(site.name), ' بالعربي'),
+    el('a', {href: site.url, className: 'name'}, bdi(site.name), ' بالعربية'),
     el('span', {className: 'meta'}, ...meta))
 }
 
-const offline = retry => show(lead('قائمة التقنيات ما اتحمّلتش'), el('p', {}, 'اتأكد من الإنترنت وجرّب تاني.'), btn('جرّب تاني', () => { out.focus(); retry() }))
+const offline = retry => show(lead('تعذّر تحميل قائمة التقنيات'), el('p', {}, 'تحقق من اتصالك بالإنترنت ثم حاول مرة أخرى.'), btn('حاول مرة أخرى', () => { out.focus(); retry() }))
 
 // ---- voice
 
@@ -144,7 +144,7 @@ function voiceUi(on) {
   clearTimeout(giveUp); clearInterval(wave)
   mark.textContent = 'تعريب'
   mic.setAttribute('aria-pressed', String(on))
-  mic.setAttribute('aria-label', on ? 'وقّف التسجيل' : 'ابحث بالصوت')
+  mic.setAttribute('aria-label', on ? 'أوقف الاستماع' : 'ابحث بالصوت')
 }
 
 // Stops listening and ignores everything this object still sends.
@@ -171,11 +171,11 @@ async function micClick() {
   mode = known
   if (mode === 'no') return notSupported()
   if (told) return listen()
-  show(el('p', {}, 'عشان الصوت يتحوّل لكتابة، متصفحك ممكن يبعته لسيرفرات الشركة بتاعته، زي Google أو Apple. إحنا مش بنسمعه ولا بنحفظه.'),
+  show(el('p', {}, 'لتحويل صوتك إلى نص، قد يرسله متصفحك إلى خوادم الشركة المطوّرة له، مثل Google أو Apple. نحن لا نسمع صوتك ولا نحفظه.'),
     el('div', {className: 'acts'},
       // start() must run inside the click itself (Safari), so no await before listen().
-      btn('ابدأ الكلام', () => { told = true; listen() }),
-      btn('هكتب أحسن', () => { show(); q.focus() }, true)))
+      btn('ابدأ التحدث', () => { told = true; listen() }),
+      btn('أفضّل الكتابة', () => { show(); q.focus() }, true)))
 }
 
 function listen() {
@@ -209,7 +209,7 @@ function listen() {
   try { r.start() } catch { rec = null; return notSupported() }
   voiceUi(true)
   mic.focus()
-  show(lead('سامعك، قول اسم التقنية'))
+  show(lead('نستمع إليك، قل اسم التقنية'))
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     let i = 0
     const steps = [1, 3, 2, 5, 3, 6, 4, 2]
@@ -217,9 +217,9 @@ function listen() {
   }
 }
 
-const notSupported = () => show(lead('البحث بالصوت مش متاح في المتصفح ده'), el('p', {}, 'اكتب اسم التقنية في المربع.'))
-const refused = () => show(lead('المايك مقفول للصفحة دي'), el('p', {}, 'اكتب اسم التقنية، أو اسمح بالمايك من إعدادات المتصفح وجرّب تاني.'))
-const silent = () => show(lead('ما سمعناش حاجة'), el('div', {className: 'acts'}, btn('جرّب تاني', listen)))
+const notSupported = () => show(lead('البحث بالصوت غير متاح في هذا المتصفح'), el('p', {}, 'اكتب اسم التقنية في المربع.'))
+const refused = () => show(lead('لا يمكن استخدام الميكروفون في هذه الصفحة'), el('p', {}, 'اكتب اسم التقنية، أو اسمح باستخدام الميكروفون من إعدادات المتصفح ثم حاول مرة أخرى.'))
+const silent = () => show(lead('لم نسمع شيئًا'), el('div', {className: 'acts'}, btn('حاول مرة أخرى', listen)))
 
 // ---- wiring
 
