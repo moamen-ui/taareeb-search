@@ -17,7 +17,7 @@ const SITES = [
 
 const test = base.extend({
   net: async ({context, page}, use) => {
-    const net = {sites: SITES, down: false, counter: 'ok', events: [], all: [], errors: [], base: PAGE}
+    const net = {sites: SITES, down: false, counter: 'ok', widget: 'ok', pinsay: [], events: [], all: [], errors: [], base: PAGE}
     page.on('pageerror', error => net.errors.push(error.message))
     await context.route('**/*', async route => {
       const url = new URL(route.request().url())
@@ -25,6 +25,10 @@ const test = base.extend({
       if (url.hostname === 'taareeb.goatcounter.com') {
         net.events.push(url.searchParams.get('p'))
         return net.counter === 'ok' ? route.fulfill({status: 200, contentType: 'image/gif', body: ''}) : route.abort()
+      }
+      if (url.hostname === 'app.pinsay.dev') {
+        net.pinsay.push(url.pathname)
+        return net.widget === 'ok' ? route.fulfill({contentType: 'text/javascript', body: ''}) : route.abort()
       }
       if (!url.href.startsWith(net.base)) return route.fulfill({contentType: 'text/html', body: 'another site'})
       const file = url.pathname.slice(new URL(net.base).pathname.length) || 'index.html'
@@ -106,7 +110,7 @@ test('2: the real list', async ({page, net}) => {
   await page.goto(PAGE)
   for (const {name, ar, aliases, url} of net.sites) for (const text of [name, ar, ...aliases]) {
     await finish(page, text)
-    await expect(out(page).getByRole('link')).toHaveAttribute('href', url)
+    await expect(out(page).locator(`a[href="${url}"]`)).toHaveCount(1)
   }
 })
 
