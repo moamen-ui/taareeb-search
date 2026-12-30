@@ -34,6 +34,20 @@
       "source": "nextjs.org"
     },
     {
+      "repo": "ngrx-ar",
+      "name": "NgRx",
+      "ar": "إن جي آر إكس",
+      "aliases": [
+        "ngrx.io",
+        "ان جي ار اكس",
+        "إنجي آر إكس",
+        "انجركس"
+      ],
+      "url": "https://moamen-ui.github.io/ngrx-ar/",
+      "date": "2026-12-27",
+      "source": "ngrx.io"
+    },
+    {
       "repo": "react-ar",
       "name": "React",
       "ar": "رياكت",
