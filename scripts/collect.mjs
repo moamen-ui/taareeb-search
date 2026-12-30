@@ -12,8 +12,8 @@ const DAY = 86400000
 
 export async function collect(previous, get) {
   const repos = await publicRepos(get)
-  const sites = [], problems = []
-  for (const {name} of repos.filter(repo => repo.topics.includes(TOPIC) && !isBlocked(repo.name))) {
+  const sites = [], problems = [], notices = []
+  const take = async name => {
     try {
       const site = {repo: name, ...check(JSON.parse(await get(`/repos/${OWNER}/${name}/contents/${FILE}`)))}
       if (!isBlocked(site.url)) sites.push(site)
@@ -23,7 +23,23 @@ export async function collect(previous, get) {
       problems.push(`${name}: ${error.message} (${last ? 'the last good entry stays' : 'not listed yet'})`)
     }
   }
-  return {sites: sites.sort((a, b) => a.repo < b.repo ? -1 : 1), problems}
+  const listed = repos.filter(repo => repo.topics.includes(TOPIC) && !isBlocked(repo.name)).map(repo => repo.name)
+  for (const name of listed) await take(name)
+  // A site that vanished from the listing: ask for that repository itself, so an incomplete answer cannot drop it silently.
+  for (const {repo: name} of previous.filter(site => !listed.includes(site.repo) && !isBlocked(site.repo))) {
+    let found
+    try { found = JSON.parse(await get(`/repos/${OWNER}/${name}`)) } catch (error) {
+      if (/ 404$/.test(error.message)) { notices.push(`${name}: the repository is gone, so it is no longer listed`); continue }
+      problems.push(`${name}: ${error.message} (the last good entry stays)`)
+      sites.push(previous.find(site => site.repo === name))
+      continue
+    }
+    if (found.private === false && found.topics?.includes(TOPIC)) {
+      problems.push(`${name}: the listing did not show it, but the repository has the topic`)
+      await take(name)
+    } else notices.push(`${name}: it no longer carries the topic or is no longer public, so it is no longer listed`)
+  }
+  return {sites: sites.sort((a, b) => a.repo < b.repo ? -1 : 1), problems, notices}
 }
 
 // The full listing, not the search API: a search may answer with incomplete results, and a site would disappear.
@@ -40,7 +56,7 @@ async function publicRepos(get) {
 
 export function check(file) {
   const text = (key, value) => {
-    if (typeof value !== 'string' || !clean(value) || value.length > 60) throw new Error(`"${key}" is missing or wrong`)
+    if (typeof value !== 'string' || !clean(value) || value.length > 60 || /[\u0000-\u001f\u007f<>]/.test(value)) throw new Error(`"${key}" is missing or wrong`)
     return value.trim()
   }
   if (!Array.isArray(file?.aliases)) throw new Error('"aliases" must be a list')
@@ -53,8 +69,9 @@ export function check(file) {
   }
   if (file.source !== undefined) site.source = text('source', file.source)
   if (!URL.canParse(site.url) || new URL(site.url).protocol !== 'https:') throw new Error('"url" must be an https address')
+  site.url = new URL(site.url).href
   const day = new Date(site.date)
-  if (isNaN(day) || day.toISOString().slice(0, 10) !== site.date) throw new Error('"date" must be a real date, YYYY-MM-DD')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(site.date) || isNaN(day) || day.toISOString().slice(0, 10) !== site.date) throw new Error('"date" must be a real date, YYYY-MM-DD')
   return site
 }
 
@@ -80,14 +97,15 @@ async function github(path) {
 async function main() {
   const old = JSON.parse(await readFile(LIST, 'utf8'))
   const today = new Date().toISOString().slice(0, 10)
-  let {sites} = old, problems
+  let {sites} = old, problems, notices = []
   try {
-    ({sites, problems} = await collect(old.sites, github))
+    ({sites, problems, notices} = await collect(old.sites, github))
   } catch (error) {
     problems = [`Nothing was collected, the list stays as it was: ${error.message}`]
   }
   if (mustSave(old, sites, today)) await writeFile(LIST, JSON.stringify({checked: today, sites}, null, 2) + '\n')
-  console.log(`${sites.length} sites: ${sites.map(site => site.name).join(', ')}`)
+  console.log(`${sites.length} sites: ${sites.map(site => site.name).join(', ').replace(/\s+/g, ' ')}`)
+  for (const notice of notices) console.log(`::notice::${notice.replace(/\s+/g, ' ')}`)
   for (const problem of problems) console.log(`::error::${problem.replace(/\s+/g, ' ')}`)
   // Not an exit code: the other sites are published first, then the last job of the workflow fails.
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `problems=${problems.length > 0}\n`)

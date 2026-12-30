@@ -620,3 +620,74 @@ test('the typing demonstration: with reduced motion there is none', async ({page
   await page.waitForTimeout(1500)
   expect(await shown(page)).toEqual([HINT])
 })
+
+// ---- fixes from the review
+
+test('a site without a date is still shown, and the others with it', async ({page, net}) => {
+  net.sites = [site('React', 'رياكت', ['reactjs'], {date: undefined}), SITES[0]]
+  await page.goto(PAGE)
+  await finish(page, 'react')
+  await expect(out(page).getByRole('link')).toHaveText(['React بالعربية'])
+  await expect(out(page)).not.toContainText('حسب نسخة')
+  await finish(page, 'angular')
+  await expect(out(page)).toContainText('حسب نسخة')
+})
+
+test('Tab out of the form closes the list of suggestions', async ({page, net}) => {
+  await page.goto(PAGE)
+  await box(page).fill('react')
+  await expect(page.locator('#suggest')).toBeVisible()
+  await page.locator('#theme').focus()
+  await expect(page.locator('#suggest')).toBeHidden()
+})
+
+test('on a phone, a tapped suggestion button does not give the focus back to the box', async ({page, net}) => {
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window)
+    window.matchMedia = query => query === '(pointer: coarse)' ? {matches: true, media: query, addEventListener() {}, removeEventListener() {}} : real(query)
+  })
+  await page.goto(PAGE)
+  await box(page).fill('an')
+  await page.locator('#suggest button').focus()
+  await page.keyboard.press('Enter')
+  await expect(out(page)).toContainText(NOT_FOUND)
+  await expect(box(page)).not.toBeFocused()
+})
+
+test('the list arriving late keeps the focus on the same suggestion and does not cancel anything', async ({page, net}) => {
+  let release
+  const gate = new Promise(done => { release = done })
+  await page.route('**/sites.json', async route => { await gate; await route.fallback() })
+  await page.goto(PAGE)
+  await box(page).fill('an')
+  await page.locator('#suggest button').focus()
+  release()
+  await expect(page.locator('#suggest a')).toHaveCount(1) // Angular, from the list that has now arrived
+  await expect(page.locator('#suggest button')).toBeFocused()
+})
+
+test('Escape stops listening', async ({page, net}) => {
+  await voice(page, {})
+  await page.goto(PAGE)
+  await speak(page)
+  await expect(mic(page)).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await expect(mic(page)).toHaveAttribute('aria-pressed', 'false')
+  await expect(box(page)).toBeFocused()
+})
+
+test('11: no voice in this browser: the focus goes to the box, so typing works at once', async ({page, net}) => {
+  await voice(page, {none: true})
+  await page.goto(PAGE)
+  await mic(page).click()
+  await expect(out(page)).toContainText('غير متاح في هذا المتصفح')
+  await expect(box(page)).toBeFocused()
+})
+
+test('11: the microphone is refused: the focus goes to the box, so typing works at once', async ({page, net}) => {
+  await voice(page, {error: 'not-allowed'})
+  await page.goto(PAGE)
+  await speak(page)
+  await expect(out(page)).toContainText('لا يمكن استخدام الميكروفون')
+  await expect(box(page)).toBeFocused()
+})

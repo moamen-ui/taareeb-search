@@ -36,7 +36,7 @@ test('a spelling that only the second list knows finds a site that has joined', 
 })
 
 test('personal text is never recorded', () => {
-  for (const text of ['someone@example.com', 'someone＠example', 'https://example.test/a', 'www.example', 'example.com', 'موقع.كوم/صفحة', '010 1234 5678', '+20-10-1234', '٠١٠١٢٣٤٥٦٧٨', 'one two three four five', 'x'.repeat(41)])
+  for (const text of ['someone@example.com', 'someone＠example', 'https://example.test/a', 'www.example', 'example.com', 'موقع.كوم/صفحة', '010 1234 5678', '+20-10-1234', '٠١٠١٢٣٤٥٦٧٨', '९१२२३३४४५', '০১২৩৪৫৬৭৮', '๐๑๒๓๔๕๖๗๘', 'example。com', 'one two three four five', 'x'.repeat(41)])
     assert.deepEqual(run(text), ['', '(other)'], text)
   for (const text of ['htmx', 'foo.js', '.foo', 'one two three four', 'x'.repeat(40), 'es2026']) assert.equal(isPrivate(text), false, text)
 })

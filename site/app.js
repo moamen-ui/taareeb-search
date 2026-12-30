@@ -41,7 +41,7 @@ async function load() {
 }
 let loading = load()
 // Someone who typed before the list arrived gets the suggestions now.
-loading.then(() => { if (!suggest.hidden) typing() })
+loading.then(() => { if (!suggest.hidden) render() })
 // Waits for the load; if it failed, tries once more.
 async function ready() {
   if (await loading) return true
@@ -58,7 +58,8 @@ const lead = (...kids) => el('p', {className: 'lead'}, ...kids)
 const btn = (label, fn, quiet) => el('button', {type: 'button', className: 'act' + (quiet ? ' quiet' : ''), onclick: fn}, label)
 const direction = () => { q.dir = isLatin(q.value) ? 'ltr' : 'rtl' }
 const closeSuggest = () => {
-  if (suggest.contains(document.activeElement)) q.focus()
+  // Not on a phone: the keyboard would cover the result.
+  if (suggest.contains(document.activeElement) && !matchMedia('(pointer: coarse)').matches) q.focus()
   suggest.hidden = true
 }
 function show(...kids) { closeSuggest(); out.replaceChildren(...kids) }
@@ -73,14 +74,21 @@ function typing() {
   cancelVoice()
   direction()
   out.replaceChildren()
+  render()
+}
+
+// The status and the suggestions for what is in the box; keeps the focus on the same item when the list is redrawn.
+function render() {
   const text = q.value.trim()
   if (!text) { status.textContent = ''; return closeSuggest() }
+  const held = [...suggest.querySelectorAll('a,button')].indexOf(document.activeElement)
   const matches = startingWith(text, sites)
   status.textContent = matches.length ? 'النتائج المطابقة: ' + matches.length : ''
   suggest.replaceChildren(
     ...matches.map(site => el('li', {}, el('a', {href: site.url, onclick: () => count('found', site.name), onauxclick: e => { if (e.button === 1) count('found', site.name) }}, el('b', {}, bdi(site.name)), el('small', {}, site.ar)))),
     el('li', {}, el('button', {type: 'button', onclick: () => finish(q.value)}, el('span', {}, 'ابحث عن «', bdi(text), '»'))))
   suggest.hidden = false
+  if (held >= 0) suggest.querySelectorAll('a,button')[held]?.focus()
 }
 
 // ---- a finished search
@@ -118,8 +126,8 @@ async function finish(text, {voice = false, alternatives} = {}) {
 }
 
 function foundItem(site) {
-  const meta = ['حسب نسخة ' + arabicDate(site.date)]
-  if (site.source) meta.push(' من ', bdi(site.source))
+  const meta = Number.isFinite(new Date(site.date).getTime()) ? ['حسب نسخة ' + arabicDate(site.date)] : []
+  if (site.source) meta.push(meta.length ? ' من ' : 'من ', bdi(site.source))
   return el('li', {},
     el('a', {href: site.url, className: 'name'}, bdi(site.name), ' بالعربية'),
     el('span', {className: 'meta'}, ...meta))
@@ -217,8 +225,8 @@ function listen() {
   }
 }
 
-const notSupported = () => show(lead('البحث بالصوت غير متاح في هذا المتصفح'), el('p', {}, 'اكتب اسم التقنية في المربع.'))
-const refused = () => show(lead('لا يمكن استخدام الميكروفون في هذه الصفحة'), el('p', {}, 'اكتب اسم التقنية، أو اسمح باستخدام الميكروفون من إعدادات المتصفح ثم حاول مرة أخرى.'))
+const notSupported = () => { show(lead('البحث بالصوت غير متاح في هذا المتصفح'), el('p', {}, 'اكتب اسم التقنية في المربع.')); q.focus() }
+const refused = () => { show(lead('لا يمكن استخدام الميكروفون في هذه الصفحة'), el('p', {}, 'اكتب اسم التقنية، أو اسمح باستخدام الميكروفون من إعدادات المتصفح ثم حاول مرة أخرى.')); q.focus() }
 const silent = () => show(lead('لم نسمع شيئًا'), el('div', {className: 'acts'}, btn('حاول مرة أخرى', listen)))
 
 // ---- theme: the system's setting until the first click; then the choice is kept in this browser only
@@ -286,10 +294,12 @@ $('form').addEventListener('submit', e => {
 })
 mic.addEventListener('click', micClick)
 $('form').addEventListener('keydown', e => {
-  if (e.key === 'Escape') { closeSuggest(); q.focus(); return }
+  if (e.key === 'Escape') { if (rec) { stopped = true; rec.stop() } closeSuggest(); q.focus(); return }
   if (suggest.hidden || !['ArrowDown', 'ArrowUp'].includes(e.key)) return
   e.preventDefault()
   const stops = [q, ...suggest.querySelectorAll('a,button')]
   stops[(stops.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1) + stops.length) % stops.length].focus()
 })
+// Focus leaving the form (Tab) closes the list (a null target is a click Safari does not focus: keep it); only hides it, so focus is not pulled back to the box.
+$('form').addEventListener('focusout', e => { if (e.relatedTarget && !$('form').contains(e.relatedTarget)) suggest.hidden = true })
 document.addEventListener('click', e => { if (!$('form').contains(e.target)) closeSuggest() })

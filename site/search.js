@@ -40,11 +40,11 @@ export function search(text, sites, technologies) {
 
 // Text that may hold something personal: only counted, its words are never sent.
 export function isPrivate(text) {
-  const plain = westernDigits(text.normalize('NFKC')).trim()
+  const plain = westernDigits(text.normalize('NFKC')).replace(/\u3002/g, '.').trim()
   return plain.length > 40
     || plain.split(/\s+/).length > 4
     || plain.includes('@')
     || /:\/\/|www\./i.test(plain)
     || /[\p{L}\p{N}-]\.(?!(js|ts)(?![\p{L}\p{N}]))\p{L}{2,}/iu.test(plain)
-    || /\d{6}/.test(plain.replace(/[^\p{L}\p{N}]/gu, ''))
+    || /\p{Nd}{6}/u.test(plain.replace(/[^\p{L}\p{N}]/gu, ''))
 }
