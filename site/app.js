@@ -77,18 +77,18 @@ function typing() {
   render()
 }
 
-// The status and the suggestions for what is in the box; keeps the focus on the same item when the list is redrawn.
+// The status and the suggestions for what is in the box; keeps the focus on the same thing (the button, or the link with the same address) when the list is redrawn.
 function render() {
   const text = q.value.trim()
   if (!text) { status.textContent = ''; return closeSuggest() }
-  const held = [...suggest.querySelectorAll('a,button')].indexOf(document.activeElement)
+  const held = suggest.contains(document.activeElement) ? document.activeElement.getAttribute('href') : undefined
   const matches = startingWith(text, sites)
   status.textContent = matches.length ? 'النتائج المطابقة: ' + matches.length : ''
   suggest.replaceChildren(
     ...matches.map(site => el('li', {}, el('a', {href: site.url, onclick: () => count('found', site.name), onauxclick: e => { if (e.button === 1) count('found', site.name) }}, el('b', {}, bdi(site.name)), el('small', {}, site.ar)))),
     el('li', {}, el('button', {type: 'button', onclick: () => finish(q.value)}, el('span', {}, 'ابحث عن «', bdi(text), '»'))))
   suggest.hidden = false
-  if (held >= 0) suggest.querySelectorAll('a,button')[held]?.focus()
+  if (held !== undefined) (held && [...suggest.querySelectorAll('a')].find(a => a.getAttribute('href') === held) || suggest.querySelector('button')).focus()
 }
 
 // ---- a finished search

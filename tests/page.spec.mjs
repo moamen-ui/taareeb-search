@@ -647,7 +647,7 @@ test('on a phone, a tapped suggestion button does not give the focus back to the
     window.matchMedia = query => query === '(pointer: coarse)' ? {matches: true, media: query, addEventListener() {}, removeEventListener() {}} : real(query)
   })
   await page.goto(PAGE)
-  await box(page).fill('an')
+  await box(page).fill('zzz')
   await page.locator('#suggest button').focus()
   await page.keyboard.press('Enter')
   await expect(out(page)).toContainText(NOT_FOUND)
