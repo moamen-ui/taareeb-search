@@ -28,6 +28,9 @@ export function search(text, sites, technologies) {
   // Two letters such as "ng" are more often a beginning than a name.
   if (exact.length && word.length > 2) return {found: exact, record: exact.length === 1 ? exact[0].name : word}
   const known = technologies.find(tech => keys(tech).includes(word))
+  // A technology that has joined since: a spelling only this list knows still finds its site.
+  const joined = known ? sites.filter(site => keys(site).includes(clean(known.name))) : []
+  if (joined.length) return {found: joined, record: joined[0].name}
   if (known && !exact.length) return {found: [], record: known.name}
   const found = startingWith(text, sites)
   if (found.length) return {found, record: found.length === 1 ? found[0].name : word}

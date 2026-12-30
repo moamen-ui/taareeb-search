@@ -1,0 +1,51 @@
+{
+  "checked": "2026-12-30",
+  "sites": [
+    {
+      "repo": "angular-ar",
+      "name": "Angular",
+      "ar": "أنجولار",
+      "aliases": [
+        "ng",
+        "angular.dev",
+        "انجيولار",
+        "انجولر",
+        "انجيولر",
+        "انجلر",
+        "انغولار"
+      ],
+      "url": "https://moamen-ui.github.io/angular-ar/",
+      "date": "2026-12-24",
+      "source": "angular.dev"
+    },
+    {
+      "repo": "nextjs-ar",
+      "name": "Next.js",
+      "ar": "نكست",
+      "aliases": [
+        "next",
+        "nextjs.org",
+        "نيكست",
+        "نكست جي اس",
+        "نيكست جي اس"
+      ],
+      "url": "https://moamen-ui.github.io/nextjs-ar/",
+      "date": "2026-12-28",
+      "source": "nextjs.org"
+    },
+    {
+      "repo": "react-ar",
+      "name": "React",
+      "ar": "رياكت",
+      "aliases": [
+        "reactjs",
+        "react.dev",
+        "رياكت جي اس",
+        "ريكت"
+      ],
+      "url": "https://moamen-ui.github.io/react-ar/",
+      "date": "2026-12-07",
+      "source": "react.dev"
+    }
+  ]
+}
