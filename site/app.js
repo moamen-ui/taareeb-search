@@ -1,0 +1,219 @@
+import {isBlocked, search, startingWith} from './search.js'
+
+const $ = id => document.getElementById(id)
+const q = $('q'), mic = $('mic'), out = $('out'), suggest = $('suggest'), mark = $('mark'), status = $('status')
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition
+
+let sites = [], technologies = []
+let job = 0 // grows with every typing or search: an older answer that arrives late is dropped
+let told = false, mode = null // mode: 'yes', 'local' or 'no', kept for the visit
+let rec = null, stopped = false, giveUp, wave
+
+const sent = new Set()
+// Our own sender: GoatCounter's script would also send the previous page and the address parameters.
+function count(kind, name) {
+  const path = kind + ': ' + name
+  // Once per visit is enough (GoatCounter counts a repeat once in 8 hours), and a held Enter key cannot flood it.
+  if (sent.has(path) || /^(localhost|127\..*|\[::1\]|)$/.test(location.hostname)) return
+  try { if (localStorage.getItem('skipgc') === 't') return } catch {}
+  sent.add(path)
+  const data = new URLSearchParams({p: path, e: 'true', s: screen.width, rnd: Math.random().toString(36).slice(2, 7)})
+  if (navigator.webdriver) data.set('b', '153')
+  fetch('https://taareeb.goatcounter.com/count?' + data, {mode: 'no-cors', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer'}).catch(() => {})
+}
+
+// ---- data
+
+async function get(url) {
+  const res = await fetch(url, {cache: 'no-cache', signal: AbortSignal.timeout(10000)})
+  if (!res.ok) throw new Error(url)
+  return res.json()
+}
+async function load() {
+  try {
+    const [list, known] = await Promise.all([get('./sites.json'), get('./technologies.json')])
+    if (!Array.isArray(list.sites) || !Array.isArray(known)) throw new Error('shape')
+    sites = list.sites.filter(site => !isBlocked(site.repo) && !isBlocked(site.url))
+    technologies = known
+    return true
+  } catch { return false }
+}
+let loading = load()
+// Waits for the load; if it failed, tries once more.
+async function ready() {
+  if (await loading) return true
+  loading = load()
+  return loading
+}
+
+// ---- small helpers
+
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+const isLatin = s => /^[^\p{L}]*\p{Script=Latin}/u.test(s)
+const bdi = s => el('bdi', {dir: isLatin(s) ? 'ltr' : 'rtl'}, s)
+const lead = (...kids) => el('p', {className: 'lead'}, ...kids)
+const btn = (label, fn, quiet) => el('button', {type: 'button', className: 'act' + (quiet ? ' quiet' : ''), onclick: fn}, label)
+const direction = () => { q.dir = isLatin(q.value) ? 'ltr' : 'rtl' }
+const closeSuggest = () => { suggest.hidden = true }
+function show(...kids) { closeSuggest(); out.replaceChildren(...kids) }
+const dateFormat = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'})
+
+// ---- typing: sends nothing
+
+function typing() {
+  job++
+  cancelVoice()
+  direction()
+  out.replaceChildren()
+  const text = q.value.trim()
+  if (!text) { status.textContent = ''; return closeSuggest() }
+  const matches = startingWith(text, sites)
+  status.textContent = 'نتايج مطابقة: ' + matches.length
+  suggest.replaceChildren(
+    ...matches.map(site => el('li', {}, el('a', {href: site.url, onclick: () => count('found', site.name), onauxclick: e => { if (e.button === 1) count('found', site.name) }}, el('b', {}, bdi(site.name)), el('small', {}, site.ar)))),
+    el('li', {}, el('button', {type: 'button', onclick: () => finish(q.value)}, el('span', {}, 'ابحث عن «', bdi(text), '»'))))
+  suggest.hidden = false
+}
+
+// ---- a finished search
+
+// `alternatives` (voice only): the words heard; the first one that finds a site wins.
+async function finish(text, {voice = false, alternatives} = {}) {
+  const id = ++job
+  cancelVoice()
+  text = text.trim()
+  if (!alternatives && !text) { status.textContent = ''; return show() }
+  const ok = await ready()
+  if (id !== job) return
+  if (alternatives) {
+    text = alternatives.find(words => search(words, sites, technologies)?.found.length) || alternatives[0]
+    q.value = text
+    direction()
+  }
+  if (!ok) return offline(() => finish(text, {voice}))
+  const result = search(text, sites, technologies)
+  if (!result) return show()
+  if (result.found.length) {
+    count('found', result.record)
+    return show(el('ul', {}, ...result.found.map(foundItem)))
+  }
+  if (!voice) count('missing', result.record)
+  const want = btn('أنا محتاجها', () => {
+    count('want', result.record)
+    const thanks = el('p', {tabIndex: -1}, 'شكرًا، ده بيساعدنا نختار اللي جاي.')
+    want.replaceWith(thanks)
+    thanks.focus()
+  })
+  show(lead('«', bdi(text), '» مش موجودة عندنا لسه'), want)
+  if (voice) q.focus()
+}
+
+function foundItem(site) {
+  const meta = ['حسب نسخة ' + dateFormat.format(new Date(site.date))]
+  if (site.source) meta.push(' من ', bdi(site.source))
+  return el('li', {},
+    el('a', {href: site.url, className: 'name'}, bdi(site.name), ' بالعربي'),
+    el('span', {className: 'meta'}, ...meta))
+}
+
+const offline = retry => show(lead('قائمة التقنيات ما اتحمّلتش'), el('p', {}, 'اتأكد من الإنترنت وجرّب تاني.'), btn('جرّب تاني', retry))
+
+// ---- voice
+
+async function probe() {
+  if (!Speech) return 'no'
+  if (typeof Speech.available !== 'function') return 'yes'
+  // Never call Speech.install: Firefox would start a download of 785 MB.
+  try {
+    if (await Speech.available({langs: ['ar-EG'], processLocally: false}) === 'available') return 'yes'
+    if (await Speech.available({langs: ['ar-EG'], processLocally: true}) === 'available') return 'local'
+  } catch {}
+  return 'no'
+}
+
+function voiceUi(on) {
+  clearTimeout(giveUp); clearInterval(wave)
+  mark.textContent = 'تعريب'
+  mic.setAttribute('aria-pressed', String(on))
+  mic.setAttribute('aria-label', on ? 'وقّف التسجيل' : 'ابحث بالصوت')
+}
+
+// Stops listening and ignores everything this object still sends.
+function cancelVoice() {
+  const old = rec
+  rec = null
+  voiceUi(false)
+  if (old) try { old.abort() } catch {}
+}
+
+async function micClick() {
+  if (rec) { stopped = true; rec.stop(); return }
+  const id = ++job
+  const known = mode ?? await probe()
+  if (id !== job) return
+  mode = known
+  if (mode === 'no') return notSupported()
+  if (told) return listen()
+  show(el('p', {}, 'عشان الصوت يتحوّل لكتابة، متصفحك ممكن يبعته لسيرفرات الشركة بتاعته، زي Google أو Apple. إحنا مش بنسمعه ولا بنحفظه.'),
+    el('div', {className: 'acts'},
+      // start() must run inside the click itself (Safari), so no await before listen().
+      btn('ابدأ الكلام', () => { told = true; listen() }),
+      btn('هكتب أحسن', () => { show(); q.focus() }, true)))
+}
+
+function listen() {
+  cancelVoice()
+  const r = new Speech()
+  r.lang = 'ar-EG'; r.maxAlternatives = 5; r.interimResults = false; r.continuous = false
+  if (mode === 'local') r.processLocally = true
+  rec = r; stopped = false
+  const end = () => { if (rec !== r) return false; rec = null; voiceUi(false); return true }
+  r.onresult = e => {
+    if (!end()) return
+    const alternatives = Array.from(e.results[0] || [], a => a.transcript.trim()).filter(Boolean)
+    if (!alternatives.length) return silent()
+    finish('', {voice: true, alternatives})
+  }
+  r.onerror = e => {
+    if (!end()) return
+    if (e.error === 'not-allowed' || e.error === 'audio-capture') refused()
+    else if (e.error === 'service-not-allowed' || e.error === 'language-not-supported') notSupported()
+    else if (e.error !== 'aborted') silent()
+  }
+  r.onend = () => {
+    if (!end()) return
+    if (stopped) { show(); q.focus() } else silent()
+  }
+  q.value = ''; direction(); status.textContent = ''
+  try { r.start() } catch { rec = null; return notSupported() }
+  voiceUi(true)
+  show(lead('سامعك، قول اسم التقنية'))
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let i = 0
+    const steps = [1, 3, 2, 5, 3, 6, 4, 2]
+    wave = setInterval(() => { mark.textContent = 'تع' + 'ـ'.repeat(steps[i++ % steps.length]) + 'ريب' }, 170)
+  }
+  giveUp = setTimeout(() => {
+    if (rec !== r) return
+    cancelVoice()
+    silent()
+  }, 15000)
+}
+
+const notSupported = () => show(lead('البحث بالصوت مش متاح في المتصفح ده'), el('p', {}, 'اكتب اسم التقنية في المربع.'))
+const refused = () => show(lead('المايك مقفول للصفحة دي'), el('p', {}, 'اكتب اسم التقنية، أو اسمح بالمايك من إعدادات المتصفح وجرّب تاني.'))
+const silent = () => show(lead('ما سمعناش حاجة'), el('div', {className: 'acts'}, btn('جرّب تاني', listen)))
+
+// ---- wiring
+
+q.addEventListener('input', typing)
+$('form').addEventListener('submit', e => { e.preventDefault(); finish(q.value) })
+mic.addEventListener('click', micClick)
+$('form').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeSuggest(); q.focus(); return }
+  if (suggest.hidden || !['ArrowDown', 'ArrowUp'].includes(e.key)) return
+  e.preventDefault()
+  const stops = [q, ...suggest.querySelectorAll('a,button')]
+  stops[(stops.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1) + stops.length) % stops.length].focus()
+})
+document.addEventListener('click', e => { if (!$('form').contains(e.target)) closeSuggest() })

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self' https://taareeb.goatcounter.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="دوّر على أي تقنية واعرف لو ليها توثيق مترجم بالعربي.">
+<title>تعريب</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main>
+  <h1 aria-label="تعريب"><span id="mark" aria-hidden="true">تعريب</span></h1>
+  <form id="form" role="search" autocomplete="off">
+    <div class="box">
+      <input id="q" type="search" dir="rtl" enterkeyhint="search" maxlength="60" autocapitalize="off" spellcheck="false" aria-label="اسم التقنية" placeholder="اكتب اسم التقنية" autofocus>
+      <button class="mic" id="mic" type="button" aria-pressed="false" aria-label="ابحث بالصوت">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg>
+      </button>
+    </div>
+    <ul class="suggest" id="suggest" hidden></ul>
+  </form>
+  <p id="status" role="status" class="sr-only"></p>
+  <section id="out" aria-live="polite"></section>
+  <noscript><p>الصفحة محتاجة JavaScript</p></noscript>
+</main>
+<footer>ترجمات غير رسمية · بنسجّل كلمة البحث، مش مين بحث</footer>
+</body>
+</html>
