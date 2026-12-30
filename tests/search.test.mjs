@@ -12,6 +12,7 @@ const run = text => {
 
 test('one spelling for all', () => {
   for (const text of ['أنجولار', 'انجولار', 'إنجولار', 'أَنْجولار', 'أنـجولار ', 'أنجولار.']) assert.equal(clean(text), 'انجولار')
+  assert.equal(clean('ڤيو'), 'فيو')
   assert.equal(clean('٣٦٥ Foo-Bar'), '365foobar')
 })
 

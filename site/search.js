@@ -11,6 +11,7 @@ const westernDigits = s => s.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660).r
 export const clean = text => westernDigits(text.normalize('NFKC').toLowerCase())
   .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
   .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىی]/g, 'ي').replace(/ک/g, 'ك')
+  .replace(/ڤ/g, 'ف').replace(/پ/g, 'ب').replace(/چ/g, 'ج')
   .replace(/[^\p{L}\p{N}+#]/gu, '')
 
 const keys = tech => [tech.name, tech.ar, ...tech.aliases].map(clean)

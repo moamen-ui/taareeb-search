@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync, readFileSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import {clean, search} from '../site/search.js'
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -33,13 +33,11 @@ test('no spelling twice, inside one entry or across entries', () => {
   }
 })
 
-test('none belongs to a site we have', () => {
-  if (!existsSync(new URL('../site/sites.json', import.meta.url))) return
-  const sites = read('../site/sites.json')
-  const ours = new Set(sites.flatMap(site => [site.name, site.ar, ...(site.aliases || [])].filter(Boolean).map(clean)))
-  for (const tech of technologies) {
-    for (const key of spellings(tech)) assert.ok(!ours.has(key), `"${key}" in ${tech.name} is one of our sites`)
-  }
+// Written here and not read from sites.json: a technology that joins later may stay in this list.
+test('nothing takes a spelling of React, Angular or Next.js', () => {
+  const ours = new Set(['angular', 'angular.dev', 'ng', 'أنجولار', 'انجيولار', 'انجلر', 'انغولار', 'react', 'reactjs', 'react.dev',
+    'رياكت', 'رياكت جي اس', 'next', 'next.js', 'nextjs.org', 'نكست', 'نيكست', 'نكست جي اس'].map(clean))
+  for (const tech of technologies) for (const key of spellings(tech)) assert.ok(!ours.has(key), `"${key}" in ${tech.name}`)
 })
 
 test('search finds the one name', () => {
