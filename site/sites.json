@@ -60,6 +60,20 @@
       "url": "https://moamen-ui.github.io/react-ar/",
       "date": "2026-12-07",
       "source": "react.dev"
+    },
+    {
+      "repo": "vite-ar",
+      "name": "Vite",
+      "ar": "فيت",
+      "aliases": [
+        "vite.dev",
+        "vitejs",
+        "فايت",
+        "ڤيت"
+      ],
+      "url": "https://moamen-ui.github.io/vite-ar/",
+      "date": "2026-12-24",
+      "source": "vite.dev"
     }
   ]
 }
