@@ -221,6 +221,61 @@ const notSupported = () => show(lead('البحث بالصوت غير متاح ف
 const refused = () => show(lead('لا يمكن استخدام الميكروفون في هذه الصفحة'), el('p', {}, 'اكتب اسم التقنية، أو اسمح باستخدام الميكروفون من إعدادات المتصفح ثم حاول مرة أخرى.'))
 const silent = () => show(lead('لم نسمع شيئًا'), el('div', {className: 'acts'}, btn('حاول مرة أخرى', listen)))
 
+// ---- theme: the system's setting until the first click; then the choice is kept in this browser only
+
+const themeButton = $('theme')
+const systemDark = matchMedia('(prefers-color-scheme: dark)')
+const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : systemDark.matches }
+function themeUi() {
+  const to = isDark() ? 'light' : 'dark'
+  themeButton.dataset.to = to
+  themeButton.setAttribute('aria-label', to === 'dark' ? 'تفعيل الوضع الداكن' : 'تفعيل الوضع الفاتح')
+}
+themeButton.addEventListener('click', () => {
+  const to = isDark() ? 'light' : 'dark'
+  document.documentElement.dataset.theme = to
+  try { localStorage.setItem('taareeb-theme', to) } catch {}
+  themeUi()
+})
+systemDark.addEventListener('change', themeUi)
+themeUi()
+themeButton.hidden = false
+
+// ---- a typing demonstration: the placeholder only, never the value; the written placeholder is the end of it
+
+const hint = q.placeholder
+let demo = null
+function stopDemo() {
+  if (!demo) return
+  clearTimeout(demo)
+  demo = null
+  q.placeholder = hint
+}
+function startDemo() {
+  const spell = text => { const letters = Array.from(text); return letters.map((_, i) => letters.slice(0, i + 1).join('')) }
+  const erase = text => spell(text).reverse().slice(1).concat('')
+  // [text shown, ms before the next one]
+  const frames = [
+    ...spell('أنجولار').map(t => [t, 120]), ['أنجولار', 700], ...erase('أنجولار').map(t => [t, 60]),
+    ...spell('Angular').map(t => [t, 120]), ['Angular', 700], ...erase('Angular').map(t => [t, 60]),
+    ...spell(hint).map(t => [t, 80]),
+  ]
+  let i = 0
+  const next = () => {
+    if (i === frames.length) { demo = null; return }
+    const [text, wait] = frames[i++]
+    q.placeholder = text
+    demo = setTimeout(next, wait)
+  }
+  demo = setTimeout(next, 500)
+}
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (document.hidden) document.addEventListener('visibilitychange', startDemo, {once: true})
+  else startDemo()
+}
+// Anything the visitor does with the box or the microphone ends it at once.
+for (const [target, type] of [[q, 'keydown'], [q, 'paste'], [q, 'input'], [mic, 'pointerdown'], [mic, 'click']]) target.addEventListener(type, stopDemo)
+
 // ---- wiring
 
 q.addEventListener('input', typing)
