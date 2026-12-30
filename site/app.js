@@ -5,6 +5,7 @@ const q = $('q'), mic = $('mic'), out = $('out'), suggest = $('suggest'), mark =
 const Speech = window.SpeechRecognition || window.webkitSpeechRecognition
 
 let sites = [], technologies = []
+let loaded = false
 let job = 0 // grows with every typing or search: an older answer that arrives late is dropped
 let told = false, mode = null // mode: 'yes', 'local' or 'no', kept for the visit
 let rec = null, stopped = false, giveUp, wave
@@ -35,10 +36,12 @@ async function load() {
     if (!Array.isArray(list.sites) || !Array.isArray(known)) throw new Error('shape')
     sites = list.sites.filter(site => !isBlocked(site.repo) && !isBlocked(site.url))
     technologies = known
-    return true
+    return loaded = true
   } catch { return false }
 }
 let loading = load()
+// Someone who typed before the list arrived gets the suggestions now.
+loading.then(() => { if (!suggest.hidden) typing() })
 // Waits for the load; if it failed, tries once more.
 async function ready() {
   if (await loading) return true
@@ -54,9 +57,14 @@ const bdi = s => el('bdi', {dir: isLatin(s) ? 'ltr' : 'rtl'}, s)
 const lead = (...kids) => el('p', {className: 'lead'}, ...kids)
 const btn = (label, fn, quiet) => el('button', {type: 'button', className: 'act' + (quiet ? ' quiet' : ''), onclick: fn}, label)
 const direction = () => { q.dir = isLatin(q.value) ? 'ltr' : 'rtl' }
-const closeSuggest = () => { suggest.hidden = true }
+const closeSuggest = () => {
+  if (suggest.contains(document.activeElement)) q.focus()
+  suggest.hidden = true
+}
 function show(...kids) { closeSuggest(); out.replaceChildren(...kids) }
-const dateFormat = new Intl.DateTimeFormat('ar-EG-u-nu-latn', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'})
+// Only the month's name from the browser: Safari puts a comma in the whole date, the strip on the docs sites has none.
+const month = new Intl.DateTimeFormat('ar-EG', {month: 'long', timeZone: 'UTC'})
+const arabicDate = iso => { const d = new Date(iso); return `${d.getUTCDate()} ${month.format(d)} ${d.getUTCFullYear()}` }
 
 // ---- typing: sends nothing
 
@@ -68,7 +76,7 @@ function typing() {
   const text = q.value.trim()
   if (!text) { status.textContent = ''; return closeSuggest() }
   const matches = startingWith(text, sites)
-  status.textContent = 'نتايج مطابقة: ' + matches.length
+  status.textContent = matches.length ? 'نتايج مطابقة: ' + matches.length : ''
   suggest.replaceChildren(
     ...matches.map(site => el('li', {}, el('a', {href: site.url, onclick: () => count('found', site.name), onauxclick: e => { if (e.button === 1) count('found', site.name) }}, el('b', {}, bdi(site.name)), el('small', {}, site.ar)))),
     el('li', {}, el('button', {type: 'button', onclick: () => finish(q.value)}, el('span', {}, 'ابحث عن «', bdi(text), '»'))))
@@ -83,6 +91,7 @@ async function finish(text, {voice = false, alternatives} = {}) {
   cancelVoice()
   text = text.trim()
   if (!alternatives && !text) { status.textContent = ''; return show() }
+  if (!loaded) show(el('p', {}, 'لحظة، القائمة بتتحمّل…'))
   const ok = await ready()
   if (id !== job) return
   if (alternatives) {
@@ -109,14 +118,14 @@ async function finish(text, {voice = false, alternatives} = {}) {
 }
 
 function foundItem(site) {
-  const meta = ['حسب نسخة ' + dateFormat.format(new Date(site.date))]
+  const meta = ['حسب نسخة ' + arabicDate(site.date)]
   if (site.source) meta.push(' من ', bdi(site.source))
   return el('li', {},
     el('a', {href: site.url, className: 'name'}, bdi(site.name), ' بالعربي'),
     el('span', {className: 'meta'}, ...meta))
 }
 
-const offline = retry => show(lead('قائمة التقنيات ما اتحمّلتش'), el('p', {}, 'اتأكد من الإنترنت وجرّب تاني.'), btn('جرّب تاني', retry))
+const offline = retry => show(lead('قائمة التقنيات ما اتحمّلتش'), el('p', {}, 'اتأكد من الإنترنت وجرّب تاني.'), btn('جرّب تاني', () => { out.focus(); retry() }))
 
 // ---- voice
 
@@ -147,7 +156,15 @@ function cancelVoice() {
 }
 
 async function micClick() {
-  if (rec) { stopped = true; rec.stop(); return }
+  if (rec) {
+    const r = rec
+    stopped = true
+    r.stop()
+    // Some browsers send no end when nothing had started yet.
+    clearTimeout(giveUp)
+    giveUp = setTimeout(() => { if (rec === r) { cancelVoice(); show(); q.focus() } }, 3000)
+    return
+  }
   const id = ++job
   const known = mode ?? await probe()
   if (id !== job) return
@@ -184,20 +201,20 @@ function listen() {
     if (!end()) return
     if (stopped) { show(); q.focus() } else silent()
   }
+  // Counted from the start event, so that the time to answer the browser's question about the microphone is free.
+  r.onstart = () => {
+    if (rec === r && !stopped) giveUp = setTimeout(() => { if (rec === r) { cancelVoice(); silent() } }, 15000)
+  }
   q.value = ''; direction(); status.textContent = ''
   try { r.start() } catch { rec = null; return notSupported() }
   voiceUi(true)
+  mic.focus()
   show(lead('سامعك، قول اسم التقنية'))
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     let i = 0
     const steps = [1, 3, 2, 5, 3, 6, 4, 2]
     wave = setInterval(() => { mark.textContent = 'تع' + 'ـ'.repeat(steps[i++ % steps.length]) + 'ريب' }, 170)
   }
-  giveUp = setTimeout(() => {
-    if (rec !== r) return
-    cancelVoice()
-    silent()
-  }, 15000)
 }
 
 const notSupported = () => show(lead('البحث بالصوت مش متاح في المتصفح ده'), el('p', {}, 'اكتب اسم التقنية في المربع.'))
@@ -207,7 +224,11 @@ const silent = () => show(lead('ما سمعناش حاجة'), el('div', {classNa
 // ---- wiring
 
 q.addEventListener('input', typing)
-$('form').addEventListener('submit', e => { e.preventDefault(); finish(q.value) })
+$('form').addEventListener('submit', e => {
+  e.preventDefault()
+  if (matchMedia('(pointer: coarse)').matches) q.blur() // closes the phone's keyboard, which covers the result
+  finish(q.value)
+})
 mic.addEventListener('click', micClick)
 $('form').addEventListener('keydown', e => {
   if (e.key === 'Escape') { closeSuggest(); q.focus(); return }

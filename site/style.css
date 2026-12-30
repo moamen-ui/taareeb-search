@@ -10,7 +10,7 @@ form{position:relative;margin:0}
 .box{display:flex;align-items:center;height:58px;padding:0 20px 0 6px;background:var(--field);border:1px solid var(--line);border-radius:29px}
 .box:hover{box-shadow:var(--shadow)}
 .box:focus-within{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;color:inherit;font:inherit;font-size:18px;text-align:start}
+input{flex:1;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;color:inherit;font:inherit;font-size:18px;text-align:right}
 input::placeholder{color:var(--muted);opacity:1}
 input::-webkit-search-cancel-button{display:none}
 button{font:inherit;cursor:pointer}
@@ -24,7 +24,7 @@ button{font:inherit;cursor:pointer}
 .suggest button{color:var(--muted)}
 .suggest button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 small,.meta{color:var(--muted);font-size:15px}
-#out{padding:26px 20px 0;overflow-wrap:anywhere}
+#out{outline:0;padding:26px 20px 0;overflow-wrap:anywhere}
 #out p{margin:0 0 12px}
 #out ul{margin:0;padding:0;list-style:none}
 #out li+li{margin-top:18px}
@@ -35,6 +35,6 @@ small,.meta{color:var(--muted);font-size:15px}
 .act.quiet{background:none;color:var(--accent)}
 .acts{display:flex;gap:10px;flex-wrap:wrap}
 footer{padding:16px;text-align:center;color:var(--muted);font-size:13px}
-@media (max-width:480px){main{padding-top:17vh}#out{padding-inline:8px}}
+@media (max-width:480px){main{padding-top:17vh}#out{outline:0;padding-inline:8px}}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .suggest a b,.suggest a small{overflow-wrap:anywhere}
